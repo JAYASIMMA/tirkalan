@@ -5,8 +5,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:pdfrx/pdfrx.dart'; // Import the PDF viewer package
+import 'package:http/http.dart' as http; // For downloading
+import 'package:path_provider/path_provider.dart'; // For getting storage directory
+import 'package:permission_handler/permission_handler.dart'; // For storage permissions
 import 'dart:io';
 
+// --- Theme Definition ---
 class BlueTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A);
   static const Color lightBlue = Color(0xFF3B82F6);
@@ -18,7 +23,7 @@ class BlueTheme {
   static const Color gradientEnd = Color(0xFF1D4ED8);
 }
 
-// Main Exam Resources Page - Shows all uploaded resources
+// --- Main Exam Resources Page - Shows all uploaded resources ---
 class ExamResourcesPage extends StatefulWidget {
   const ExamResourcesPage({super.key});
 
@@ -38,6 +43,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     _loadResources();
   }
 
+  // Fetches exam resources from Firebase Realtime Database
   void _loadResources() async {
     setState(() => _isLoading = true);
     
@@ -45,15 +51,18 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
       final snapshot = await _database.child('exam_resources').get();
       
       if (snapshot.exists && snapshot.value != null) {
+        // Ensure data is treated as a Map of String to dynamic
         final data = Map<String, dynamic>.from(snapshot.value as Map);
         List<Map<String, dynamic>> loadedResources = [];
         
         data.forEach((key, value) {
+          // Each value is a Map representing a resource
           final resource = Map<String, dynamic>.from(value as Map);
-          resource['id'] = key;
+          resource['id'] = key; // Add the unique push ID as 'id' field
           loadedResources.add(resource);
         });
         
+        // Sort resources by timestamp, newest first
         loadedResources.sort((a, b) => 
           (b['timestamp'] ?? 0).compareTo(a['timestamp'] ?? 0)
         );
@@ -63,14 +72,16 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
         });
       }
     } catch (e) {
+      // Show an error message if loading fails
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('வளங்களை ஏற்றுவதில் பிழை: $e')),
       );
     } finally {
-      setState(() => _isLoading = false);
+      setState(() => _isLoading = false); // Stop loading indicator
     }
   }
 
+  // Filters resources based on the selected category
   List<Map<String, dynamic>> get _filteredResources {
     if (_selectedCategory == 'அனைத்தும்') {
       return _resources;
@@ -138,13 +149,14 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
         delay: const Duration(milliseconds: 600),
         child: FloatingActionButton.extended(
           onPressed: () async {
+            // Navigate to AddResourcePage and refresh resources if new one was added
             final result = await Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => const AddResourcePage(),
               ),
             );
-            if (result == true) {
+            if (result == true) { // If a resource was successfully added
               _loadResources();
             }
           },
@@ -162,6 +174,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // App bar for the Exam Resources Page
   Widget _buildAppBar() {
     return SliverAppBar(
       expandedHeight: 120,
@@ -214,6 +227,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // Card displaying overall statistics (total resources, categories)
   Widget _buildStatsCard() {
     final totalResources = _resources.length;
     final categories = _resources.map((r) => r['category']).toSet().length;
@@ -296,7 +310,9 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // Horizontal list of filter chips for categories
   Widget _buildCategoryFilter() {
+    // Collect all unique categories and add 'அனைத்தும்' (All)
     final categories = ['அனைத்தும்', ...(_resources.map((r) => r['category'] as String).toSet().toList())];
     
     return Column(
@@ -346,6 +362,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // List of filtered resources
   Widget _buildResourcesList() {
     if (_filteredResources.isEmpty) {
       return Container(
@@ -391,6 +408,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
           ),
         ),
         const SizedBox(height: 12),
+        // Iterate through filtered resources and build a card for each
         ..._filteredResources.asMap().entries.map((entry) {
           final index = entry.key;
           final resource = entry.value;
@@ -407,6 +425,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // Widget to display a single resource as a card
   Widget _buildResourceCard(Map<String, dynamic> resource) {
     return Container(
       decoration: BoxDecoration(
@@ -428,7 +447,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () => _showResourceDetails(resource),
+          onTap: () => _showResourceDetails(resource), // Show details on tap
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -506,6 +525,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // Shows a modal bottom sheet with detailed information about a resource
   void _showResourceDetails(Map<String, dynamic> resource) {
     showModalBottomSheet(
       context: context,
@@ -626,12 +646,47 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
                       height: 56,
                       child: ElevatedButton.icon(
                         onPressed: () {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('PDF பதிவிறக்கம் தொடங்குகிறது...'),
-                              backgroundColor: Colors.green,
+                          Navigator.pop(context); // Close the bottom sheet first
+                          // Navigate to the PDF viewer page
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => PdfViewerPage(
+                                pdfUrl: resource['pdfUrl'],
+                                title: resource['examName'] ?? 'PDF பார்வையாளர்',
+                                fileName: resource['fileName'] ?? 'document.pdf',
+                              ),
                             ),
+                          );
+                        },
+                        icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
+                        label: const Text(
+                          'PDF காண்க',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: BlueTheme.lightBlue,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context); // Close the bottom sheet first
+                          // Download the PDF
+                          _downloadPDF(
+                            resource['pdfUrl'],
+                            resource['fileName'] ?? 'document.pdf',
                           );
                         },
                         icon: const Icon(Icons.download, color: Colors.white),
@@ -644,7 +699,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: BlueTheme.lightBlue,
+                          backgroundColor: Colors.orange,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -661,6 +716,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // Helper widget to build a row for resource details
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
       children: [
@@ -686,14 +742,94 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
     );
   }
 
+  // Helper function to format timestamp into a readable date string
   String _formatDate(dynamic timestamp) {
     if (timestamp == null) return 'தெரியவில்லை';
     final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
     return '${date.day}/${date.month}/${date.year}';
   }
+
+  // Download PDF function
+  Future<void> _downloadPDF(String url, String fileName) async {
+    try {
+      // Request storage permission
+      var status = await Permission.storage.request();
+      if (!status.isGranted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('சேமிப்பக அனுமதி தேவை'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // Show download progress dialog
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(BlueTheme.lightBlue),
+              ),
+              const SizedBox(height: 16),
+              const Text('PDF பதிவிறக்கம் நடைபெறுகிறது...'),
+            ],
+          ),
+        ),
+      );
+
+      // Get the directory to save the file
+      Directory? directory;
+      if (Platform.isAndroid) {
+        directory = Directory('/storage/emulated/0/Download');
+      } else {
+        directory = await getApplicationDocumentsDirectory();
+      }
+
+      // Create the directory if it doesn't exist
+      if (!await directory.exists()) {
+        await directory.create(recursive: true);
+      }
+
+      // Download the file
+      final response = await http.get(Uri.parse(url));
+      final filePath = '${directory.path}/$fileName';
+      final file = File(filePath);
+      await file.writeAsBytes(response.bodyBytes);
+
+      // Close the progress dialog
+      Navigator.pop(context);
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('PDF வெற்றிகரமாக பதிவிறக்கப்பட்டது: $filePath'),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } catch (e) {
+      // Close the progress dialog if it's open
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+      
+      // Show error message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('பதிவிறக்கத்தில் பிழை: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
 }
 
-// Add Resource Page - Upload new exam resources
+// --- Add Resource Page - Upload new exam resources ---
 class AddResourcePage extends StatefulWidget {
   const AddResourcePage({super.key});
 
@@ -706,11 +842,12 @@ class _AddResourcePageState extends State<AddResourcePage> {
   final TextEditingController _examNameController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   
-  String _selectedCategory = 'TNPSC';
+  String _selectedCategory = 'TNPSC'; // Default category
   File? _selectedFile;
   String? _selectedFileName;
   bool _isUploading = false;
 
+  // Predefined list of categories for the dropdown
   final List<String> _categories = [
     'TNPSC',
     'UPSC',
@@ -724,6 +861,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
     'பள்ளி தேர்வுகள்',
   ];
 
+  // Firebase instances
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseStorage _storage = FirebaseStorage.instance;
@@ -735,11 +873,12 @@ class _AddResourcePageState extends State<AddResourcePage> {
     super.dispose();
   }
 
+  // Function to pick a PDF file from the device
   Future<void> _pickPDFFile() async {
     try {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['pdf'],
+        allowedExtensions: ['pdf'], // Only allow PDF files
       );
 
       if (result != null) {
@@ -762,11 +901,14 @@ class _AddResourcePageState extends State<AddResourcePage> {
     }
   }
 
+  // Function to upload the selected resource to Firebase Storage and Realtime Database
   Future<void> _uploadResource() async {
+    // Validate form fields
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
+    // Check if a file has been selected
     if (_selectedFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('PDF கோப்பைத் தேர்ந்தெடுக்கவும்!')),
@@ -774,6 +916,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
       return;
     }
 
+    // Check if a user is logged in
     User? currentUser = _auth.currentUser;
     if (currentUser == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -782,27 +925,33 @@ class _AddResourcePageState extends State<AddResourcePage> {
       return;
     }
 
-    setState(() => _isUploading = true);
+    setState(() => _isUploading = true); // Start uploading indicator
 
     try {
-      String fileName = 'exam_resources/${currentUser.uid}/${DateTime.now().millisecondsSinceEpoch}_$_selectedFileName';
-      Reference storageRef = _storage.ref().child(fileName);
+      // 1. Upload file to Firebase Storage
+      // IMPORTANT: The Firebase Cloud Storage Security Rules MUST allow this write operation.
+      // Make sure your Storage Rules permit authenticated users to write to
+      // 'exam_resources/{user_id}/{file_name}'.
+      String storagePath = 'exam_resources/${currentUser.uid}/${DateTime.now().millisecondsSinceEpoch}_$_selectedFileName';
+      Reference storageRef = _storage.ref().child(storagePath);
       
       UploadTask uploadTask = storageRef.putFile(_selectedFile!);
       TaskSnapshot snapshot = await uploadTask;
-      String downloadUrl = await snapshot.ref.getDownloadURL();
+      String downloadUrl = await snapshot.ref.getDownloadURL(); // Get public download URL
 
+      // 2. Save resource metadata to Firebase Realtime Database
+      // Get a reference to the 'exam_resources' node and generate a unique key
       DatabaseReference newResourceRef = _database.child('exam_resources').push();
       await newResourceRef.set({
-        'examName': _examNameController.text.trim(),
-        'description': _descriptionController.text.trim(),
-        'category': _selectedCategory,
-        'pdfUrl': downloadUrl,
-        'fileName': _selectedFileName,
-        'uploaderId': currentUser.uid,
-        'uploaderName': currentUser.displayName ?? 'அறியப்படாதவர்',
-        'uploaderEmail': currentUser.email,
-        'timestamp': ServerValue.timestamp,
+        'examName': _examNameController.text.trim(),           // Stores the exam name (String)
+        'description': _descriptionController.text.trim(),     // Stores the description (String)
+        'category': _selectedCategory,                         // Stores the selected category (String)
+        'pdfUrl': downloadUrl,                                 // Stores the Storage download URL (String)
+        'fileName': _selectedFileName,                         // Stores the original file name (String)
+        'uploaderId': currentUser.uid,                         // Stores the uploader's User ID (String)
+        'uploaderName': currentUser.displayName ?? 'அறியப்படாதவர்', // Stores uploader's name (String)
+        'uploaderEmail': currentUser.email,                    // Stores uploader's email (String)
+        'timestamp': ServerValue.timestamp,                    // Stores server-generated timestamp (Number/Long)
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -812,17 +961,20 @@ class _AddResourcePageState extends State<AddResourcePage> {
         ),
       );
 
-      Navigator.pop(context, true);
+      Navigator.pop(context, true); // Pop with 'true' to indicate successful upload
     } on FirebaseException catch (e) {
+      // Handle Firebase-specific errors (like permission denied from Storage)
+      // The error message from Firebase often provides good clues.
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('பதிவேற்றத்தில் பிழை: ${e.message}')),
       );
     } catch (e) {
+      // Handle other potential errors
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('பதிவேற்றத்தில் பிழை: $e')),
       );
     } finally {
-      setState(() => _isUploading = false);
+      setState(() => _isUploading = false); // Stop uploading indicator
     }
   }
 
@@ -862,6 +1014,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
     );
   }
 
+  // App bar for the Add Resource Page
   Widget _buildAppBar() {
     return SliverAppBar(
       expandedHeight: 120,
@@ -914,6 +1067,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
     );
   }
 
+  // Form for uploading a new resource
   Widget _buildUploadForm() {
     return Container(
       padding: const EdgeInsets.all(24),
@@ -1177,7 +1331,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
               width: double.infinity,
               height: 56,
               child: ElevatedButton(
-                onPressed: _isUploading ? null : _uploadResource,
+                onPressed: _isUploading ? null : _uploadResource, // Disable button if uploading
                 style: ElevatedButton.styleFrom(
                   backgroundColor: BlueTheme.lightBlue,
                   disabledBackgroundColor: Colors.grey.shade300,
@@ -1196,7 +1350,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                BlueTheme.darkBlue,
+                                BlueTheme.darkBlue, // Use dark blue for contrast
                               ),
                             ),
                           ),
@@ -1206,7 +1360,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: Colors.black54,
+                              color: Colors.black54, // Readable color on grey background
                             ),
                           ),
                         ],
@@ -1257,6 +1411,238 @@ class _AddResourcePageState extends State<AddResourcePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// --- PDF Viewer Page ---
+class PdfViewerPage extends StatefulWidget {
+  final String pdfUrl;
+  final String title;
+  final String fileName;
+
+  const PdfViewerPage({
+    super.key, 
+    required this.pdfUrl, 
+    required this.title,
+    required this.fileName,
+  });
+
+  @override
+  State<PdfViewerPage> createState() => _PdfViewerPageState();
+}
+
+class _PdfViewerPageState extends State<PdfViewerPage> {
+  bool _isLoading = true;
+  bool _hasError = false;
+  String _errorMessage = '';
+  bool _isDownloading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Simulate loading completion after a delay
+    // In a real app, you would use a proper loading mechanism
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    });
+  }
+
+  // Download PDF function
+  Future<void> _downloadPDF() async {
+    setState(() => _isDownloading = true);
+    
+    try {
+      // Request storage permission
+      var status = await Permission.storage.request();
+      if (!status.isGranted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('சேமிப்பக அனுமதி தேவை'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        setState(() => _isDownloading = false);
+        return;
+      }
+
+      // Get the directory to save the file
+      Directory? directory;
+      if (Platform.isAndroid) {
+        directory = Directory('/storage/emulated/0/Download');
+      } else {
+        directory = await getApplicationDocumentsDirectory();
+      }
+
+      // Create the directory if it doesn't exist
+      if (!await directory.exists()) {
+        await directory.create(recursive: true);
+      }
+
+      // Download the file
+      final response = await http.get(Uri.parse(widget.pdfUrl));
+      final filePath = '${directory.path}/${widget.fileName}';
+      final file = File(filePath);
+      await file.writeAsBytes(response.bodyBytes);
+
+      setState(() => _isDownloading = false);
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('PDF வெற்றிகரமாக பதிவிறக்கப்பட்டது: $filePath'),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } catch (e) {
+      setState(() => _isDownloading = false);
+      
+      // Show error message
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('பதிவிறக்கத்தில் பிழை: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title),
+        backgroundColor: BlueTheme.primaryBlue,
+        foregroundColor: Colors.white,
+        actions: [
+          if (!_hasError)
+            IconButton(
+              icon: _isDownloading 
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : const Icon(Icons.download),
+              onPressed: _isDownloading ? null : _downloadPDF,
+              tooltip: 'PDF பதிவிறக்கம்',
+            ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          // PDF Viewer
+          if (!_hasError)
+            PdfViewer.uri(
+              Uri.parse(widget.pdfUrl),
+              params: PdfViewerParams(
+                // You can customize the PDF viewer here
+                minScale: 1.0,
+                maxScale: 5.0,
+                panEnabled: true,
+              ),
+            ),
+          
+          // Loading indicator
+          if (_isLoading && !_hasError)
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(BlueTheme.lightBlue),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'PDF ஏற்றப்படுகிறது...',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: BlueTheme.darkBlue,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          
+          // Error message
+          if (_hasError)
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                margin: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Colors.red.shade400,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _errorMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.red.shade700,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _isLoading = true;
+                          _hasError = false;
+                          _errorMessage = '';
+                        });
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('மீண்டும் முயற்சி செய்ய'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: BlueTheme.lightBlue,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
