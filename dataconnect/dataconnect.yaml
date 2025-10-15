@@ -1,0 +1,13 @@
+specVersion: "v1"
+serviceId: "dbtirikalan-service"
+location: "us-east4"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "dbtirikalan-database"
+      cloudSql:
+        instanceId: "dbtirikalan-instance"
+        # schemaValidation: "STRICT"     # STRICT mode makes Postgres schema match Data Connect exactly.
+        # schemaValidation: "COMPATIBLE" # COMPATIBLE mode makes Postgres schema compatible with Data Connect.
+connectorDirs: ["./example"]

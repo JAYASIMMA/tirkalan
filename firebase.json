@@ -1,0 +1,33 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "dbtirikalan",
+          "appId": "1:407605987386:android:21dde119873e1b58c54d03",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "dbtirikalan",
+          "configurations": {
+            "android": "1:407605987386:android:21dde119873e1b58c54d03",
+            "ios": "1:407605987386:ios:073d2d1495e40265c54d03",
+            "macos": "1:407605987386:ios:073d2d1495e40265c54d03",
+            "web": "1:407605987386:web:0785fd5458dcd93fc54d03",
+            "windows": "1:407605987386:web:2edf4fcde1110cdbc54d03"
+          }
+        }
+      }
+    }
+  },
+  "emulators": {
+    "dataconnect": {
+      "dataDir": "dataconnect/.dataconnect/pgliteData"
+    }
+  },
+  "dataconnect": {
+    "source": "dataconnect"
+  }
+}

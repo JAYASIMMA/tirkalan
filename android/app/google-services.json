@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "407605987386",
+    "project_id": "dbtirikalan",
+    "storage_bucket": "dbtirikalan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:407605987386:android:21dde119873e1b58c54d03",
+        "android_client_info": {
+          "package_name": "com.example.tirkalan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9LQrMNCIBC1l1NJB9MgRsrxz9woQBDYA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

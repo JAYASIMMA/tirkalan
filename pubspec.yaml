@@ -1,0 +1,81 @@
+name: tirikalan
+description: A new Flutter project to share the wisdom of Thirukkural.
+
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Existing dependencies
+  flutter_inappwebview: ^6.0.0
+  shared_preferences: ^2.2.3
+  animate_do: ^3.3.4
+  youtube_player_flutter: ^9.0.0
+  cupertino_icons: ^1.0.8
+
+  # ✅ New dependencies for OCR & File export
+  image_picker: ^1.1.2 
+  # OCR for Tamil text
+  pdf: ^3.11.0 # Generate PDF
+  path_provider: ^2.1.3 # Get local file paths
+  share_plus: ^10.0.2 # Share files (PDF, TXT, etc.)
+  permission_handler: ^11.3.1 # Ask camera/storage permissions
+  firebase_core: ^4.1.0
+  firebase_auth: ^6.0.2
+  cloud_firestore: 6.0.1
+  google_sign_in: ^6.2.1
+  firebase_data_connect: ^0.2.1
+  firebase_storage: ^13.0.2
+  firebase_database: ^12.0.2
+  file_picker: ^10.3.3
+  google_mlkit_text_recognition: ^0.15.0
+  auto_size_text: ^3.0.0
+  video_player: ^2.10.0
+  carousel_slider: ^5.1.1
+  google_fonts: ^6.3.2
+  url_launcher: ^6.3.2
+  flutter_screenutil: ^5.9.3
+  flutter_resizable_container: ^4.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/thirukkural.json
+    - assets/images/paper_texture.png
+    - assets/images/carousel1.jpg
+    - assets/images/carousel2.jpg
+
+
+  fonts:
+    - family: NotoSansTamil
+      fonts:
+        - asset: fonts/NotoSansTamil-Regular.ttf
+        - asset: fonts/NotoSansTamil-Bold.ttf
+          weight: 700
+
+    - family: Kavivanar
+      fonts:
+        - asset: fonts/Kavivanar-Regular.ttf
+
+    - family: HindMadurai
+      fonts:
+        - asset: fonts/HindMadurai-Regular.ttf
+        - asset: fonts/HindMadurai-Bold.ttf
+        - asset: fonts/HindMadurai-Light.ttf
+        - asset: fonts/HindMadurai-Medium.ttf
+          weight: 700
+And add Firebase configuration files:
+  - android/app/google-services.json
+  - ios/Runner/GoogleService-Info.plist

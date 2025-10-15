@@ -1,0 +1,21 @@
+mutation CreateNewPost @auth(level: USER) {
+  post_insert(data: {authorId_expr: "auth.uid", title: "New Post Title", content: "This is the content of the new post.", coverImageId: "default_cover_image_id", postId: "unique_post_id", status: "draft", authorName: "Author Name", authorProfileImageId: "author_profile_image_id", createdAt_expr: "request.time", updatedAt_expr: "request.time"})
+}
+
+query GetPostsByUser @auth(level: USER) {
+  posts(where: {authorId: {eq_expr: "auth.uid"}}) {
+    id
+    title
+    content
+    createdAt
+    updatedAt
+  }
+}
+
+mutation UpdatePostContent($id: UUID!, $newContent: String!) @auth(level: USER) {
+  post_update(key: {id: $id}, data: {content: $newContent, updatedAt_expr: "request.time"})
+}
+
+mutation DeletePost($id: UUID!) @auth(level: USER) {
+  post_delete(key: {id: $id})
+}

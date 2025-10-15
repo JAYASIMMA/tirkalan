@@ -1,0 +1,37 @@
+type User @table {
+  uid: String!
+  displayName: String!
+  email: String
+  profileImageId: String
+  createdAt: Timestamp!
+}
+
+type Post @table {
+  postId: String!
+  title: String!
+  content: String!
+  coverImageId: String!
+  author: User!
+  authorName: String!
+  authorProfileImageId: String
+  createdAt: Timestamp!
+  updatedAt: Timestamp!
+  status: String!
+  tags: [String]
+  likesCount: Int
+}
+
+type Comment @table {
+  commentId: String!
+  post: Post!
+  commenter: User!
+  text: String!
+  commenterName: String!
+  commenterProfileImageId: String
+  createdAt: Timestamp!
+}
+
+type Like @table(key: ["post", "user"]) {
+  post: Post!
+  user: User!
+}
