@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // For uploader details
+import 'package:uuid/uuid.dart'; // For generating unique IDs
+
+// Make sure you have this dependency in pubspec.yaml:
+// uuid: ^latest_version // e.g., ^4.3.0
 
 class BlueTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A);
@@ -31,7 +38,13 @@ class _IllakkiyamNotesPageState extends State<IllakkiyamNotesPage> {
   String _selectedCategory = 'இலக்கணம்';
   
   final ImagePicker _picker = ImagePicker();
-  
+  final DatabaseReference _databaseRef = FirebaseDatabase.instance.ref('illakkiyam_notes'); // New RTDB collection
+  final FirebaseStorage _storage = FirebaseStorage.instance;
+  final FirebaseAuth _auth = FirebaseAuth.instance; // To get current user info
+  final Uuid _uuid = const Uuid(); // For generating unique IDs
+
+  bool _isLoading = false; // To show loading state during upload
+
   final List<String> _categories = [
     'இலக்கணம்',
     'இலக்கியம்',
@@ -46,6 +59,92 @@ class _IllakkiyamNotesPageState extends State<IllakkiyamNotesPage> {
     _titleController.dispose();
     _authorController.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitDocument() async {
+    if (!_formKey.currentState!.validate()) {
+      return; // Form is not valid
+    }
+    if (_documentFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ஆவணத்தைத் தேர்ந்தெடுக்கவும்.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    if (_thumbnailFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('சிறுபடத்தைத் தேர்ந்தெடுக்கவும்.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final String documentId = _uuid.v4(); // Generate a unique ID for the document
+
+      // 1. Upload Document to Firebase Storage
+      final documentExtension = _documentFile!.path.split('.').last;
+      final documentRef = _storage.ref().child('illakkiyam_notes_documents/$documentId.$documentExtension');
+      await documentRef.putFile(_documentFile!);
+      final documentDownloadUrl = await documentRef.getDownloadURL();
+
+      // 2. Upload Thumbnail to Firebase Storage
+      final thumbnailExtension = _thumbnailFile!.path.split('.').last;
+      final thumbnailRef = _storage.ref().child('illakkiyam_notes_thumbnails/$documentId.$thumbnailExtension');
+      await thumbnailRef.putFile(_thumbnailFile!);
+      final thumbnailDownloadUrl = await thumbnailRef.getDownloadURL();
+
+      // Get current user information
+      final User? currentUser = _auth.currentUser;
+      final String uploaderId = currentUser?.uid ?? 'anonymous';
+      final String uploaderName = currentUser?.displayName ?? 'Anonymous User';
+      final String uploaderEmail = currentUser?.email ?? 'anonymous@example.com';
+
+      // 3. Save Metadata to Realtime Database
+      await _databaseRef.child(documentId).set({
+        'id': documentId,
+        'title': _titleController.text.trim(),
+        'author': _authorController.text.trim(),
+        'category': _selectedCategory,
+        'documentUrl': documentDownloadUrl,
+        'documentFileName': _documentFile!.path.split('/').last,
+        'thumbnailUrl': thumbnailDownloadUrl,
+        'uploaderId': uploaderId,
+        'uploaderName': uploaderName,
+        'uploaderEmail': uploaderEmail,
+        'timestamp': ServerValue.timestamp, // Firebase server timestamp
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ஆவணம் வெற்றிகரமாக பதிவேற்றப்பட்டது!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pop(context); // Go back after successful upload
+
+    } catch (e) {
+      print('Error uploading document: $e'); // Log the error for debugging
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('ஆவணத்தைப் பதிவேற்றுவதில் பிழை ஏற்பட்டது: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -100,17 +199,7 @@ class _IllakkiyamNotesPageState extends State<IllakkiyamNotesPage> {
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: () {
-                if (_formKey.currentState!.validate()) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('ஆவணம் வெற்றிகரமாக பதிவேற்றப்பட்டது!'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                  Navigator.pop(context);
-                }
-              },
+              onPressed: _isLoading ? null : _submitDocument, // Disable button while loading
               style: ElevatedButton.styleFrom(
                 backgroundColor: BlueTheme.lightBlue,
                 shape: RoundedRectangleBorder(
@@ -118,14 +207,16 @@ class _IllakkiyamNotesPageState extends State<IllakkiyamNotesPage> {
                 ),
                 elevation: 4,
               ),
-              child: const Text(
-                'பதிவேற்று',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
+              child: _isLoading
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text(
+                      'பதிவேற்று',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
             ),
           ),
         ),
@@ -410,8 +501,7 @@ class _IllakkiyamNotesPageState extends State<IllakkiyamNotesPage> {
         const SizedBox(height: 8),
         GestureDetector(
           onTap: () async {
-            // Updated to use the new ImagePicker API
-            final XFile? pickedFile = await _picker.pickMedia();
+            final XFile? pickedFile = await _picker.pickMedia(); // Allows picking any media type
             if (pickedFile != null) {
               setState(() {
                 _documentFile = File(pickedFile.path);
