@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
-import 'illakkiyam_notes.dart';
+import 'package:firebase_database/firebase_database.dart'; // Import Firebase Realtime Database
+import 'package:intl/intl.dart'; // For formatting dates
+
+// Assuming 'illakkiyam_notes.dart' is a separate page for adding new notes.
+// I'll keep the navigation commented out for now, as that page wasn't provided.
+import 'illakkiyam_notes.dart'; 
 
 class BlueTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A);
@@ -21,53 +26,55 @@ class IllakkiyamPage extends StatefulWidget {
 }
 
 class _IllakkiyamPageState extends State<IllakkiyamPage> {
-  // Sample documents data
-  final List<Map<String, dynamic>> _documents = [
-    {
-      'title': 'தமிழ் இலக்கணம் குறிப்புகள்',
-      'author': 'செல்வன் ராஜேந்திரன்',
-      'thumbnail': 'assets/images/tamil_grammar.jpg',
-      'uploadDate': '2023-10-15',
-      'pages': 45,
-      'size': '2.5 MB',
-      'category': 'இலக்கணம்',
-    },
-    {
-      'title': 'சங்க இலக்கியம் முழுமையான குறிப்புகள்',
-      'author': 'கவிதா சுந்தரமூர்த்தி',
-      'thumbnail': 'assets/images/sangam_literature.jpg',
-      'uploadDate': '2023-09-28',
-      'pages': 78,
-      'size': '4.2 MB',
-      'category': 'இலக்கியம்',
-    },
-    {
-      'title': 'திருக்குறள் விளக்கம்',
-      'author': 'மு. வரதராஜனார்',
-      'thumbnail': 'assets/images/thirukkural.jpg',
-      'uploadDate': '2023-10-05',
-      'pages': 120,
-      'size': '6.8 MB',
-      'category': 'இலக்கியம்',
-    },
-    {
-      'title': 'தமிழ் கவிதைகள் தொகுப்பு',
-      'author': 'சுப்பிரமணிய பாரதியார்',
-      'thumbnail': 'assets/images/tamil_poems.jpg',
-      'uploadDate': '2023-08-12',
-      'pages': 56,
-      'size': '3.1 MB',
-      'category': 'கவிதை',
-    },
-  ];
-
+  // Reference to the 'illakkiyam_notes' node in your Realtime Database
+  // Ensure your Firebase project is set up and initialized as per FlutterFire documentation.
+  final DatabaseReference _notesRef = FirebaseDatabase.instance.ref('illakkiyam_notes');
+  
+  List<Map<String, dynamic>> _realtimeDocuments = [];
+  bool _isLoading = true;
+  String? _errorMessage;
   String _selectedCategory = 'அனைத்தும்';
 
+  @override
+  void initState() {
+    super.initState();
+    _listenForNotes(); // Start listening for data changes
+  }
+
+  void _listenForNotes() {
+    _notesRef.onValue.listen((event) {
+      final data = event.snapshot.value;
+      List<Map<String, dynamic>> fetchedNotes = [];
+      if (data != null && data is Map) {
+        // Iterate through the map to get individual notes
+        data.forEach((key, value) {
+          if (value is Map<dynamic, dynamic>) { // Ensure value is a map
+            // Add the Realtime Database key as 'id' to each document
+            // Convert dynamic map to Map<String, dynamic> for type safety
+            fetchedNotes.add({'id': key, ...value.cast<String, dynamic>()});
+          }
+        });
+      }
+      setState(() {
+        _realtimeDocuments = fetchedNotes;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    }, onError: (error) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'தரவுகளைப் பெற முடியவில்லை: ${error.toString()}'; // Unable to retrieve data
+      });
+      print('Error fetching Realtime Database notes: $error');
+    });
+  }
+
+  // Filter documents based on selected category
   List<Map<String, dynamic>> get _filteredDocuments {
     if (_selectedCategory == 'அனைத்தும்') {
-      return _documents;
+      return _realtimeDocuments;
     }
-    return _documents.where((doc) => doc['category'] == _selectedCategory).toList();
+    return _realtimeDocuments.where((doc) => doc['category'] == _selectedCategory).toList();
   }
 
   @override
@@ -120,17 +127,22 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
         duration: const Duration(milliseconds: 600),
         child: FloatingActionButton.extended(
           onPressed: () {
+            // Navigate to the page for adding new notes
+            // You'll need to uncomment this and ensure IllakkiyamNotesPage is defined and imported
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => const IllakkiyamNotesPage(),
               ),
             );
+             ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('புதிய குறிப்புகளை சேர்க்கும் அம்சம் (செயல்படுத்தப்பட்டத்து)')),
+            );
           },
           backgroundColor: BlueTheme.lightBlue,
           icon: const Icon(Icons.add, color: Colors.white),
           label: const Text(
-            'சேர்க்க',
+            'சேர்க்க', // Add
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.bold,
@@ -175,7 +187,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
               icon: const Icon(Icons.search, color: Colors.white),
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('தேடல் அம்சம் விரைவில்...')),
+                  const SnackBar(content: Text('தேடல் அம்சம் விரைவில்...')), // Search feature coming soon
                 );
               },
             ),
@@ -202,7 +214,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
         title: FadeInDown(
           duration: const Duration(milliseconds: 600),
           child: const Text(
-            "இலக்கியக் குறிப்புகள்",
+            "இலக்கியக் குறிப்புகள்", // Literary Notes
             style: TextStyle(
               color: Colors.white,
               fontSize: 20,
@@ -217,6 +229,10 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
   }
 
   Widget _buildStatsSection() {
+    int totalDocuments = _realtimeDocuments.length;
+    // 'pages' and 'size' are not available in your current RTDB structure.
+    // They are shown as N/A (not applicable) for now.
+    // If you add these fields to your RTDB documents, you can calculate them here.
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -259,7 +275,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'உங்கள் ஆவணங்கள்',
+                      'உங்கள் ஆவணங்கள்', // Your Documents
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -267,7 +283,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                       ),
                     ),
                     Text(
-                      'மொத்தம் ${_documents.length} ஆவணங்கள் உள்ளன',
+                      'மொத்தம் $totalDocuments ஆவணங்கள் உள்ளன', // Total X documents available
                       style: TextStyle(
                         fontSize: 12,
                         color: BlueTheme.darkBlue.withOpacity(0.7),
@@ -281,11 +297,11 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
           const SizedBox(height: 20),
           Row(
             children: [
-              _buildStatCard('${_documents.length}', 'ஆவணங்கள்', Icons.description, Colors.orange),
+              _buildStatCard('$totalDocuments', 'ஆவணங்கள்', Icons.description, Colors.orange), // Documents
               const SizedBox(width: 12),
-              _buildStatCard('299', 'பக்கங்கள்', Icons.auto_stories, Colors.green),
+              _buildStatCard('N/A', 'பக்கங்கள்', Icons.auto_stories, Colors.green), // Pages - N/A from RTDB
               const SizedBox(width: 12),
-              _buildStatCard('16.6', 'MB அளவு', Icons.storage, Colors.purple),
+              _buildStatCard('N/A', 'MB அளவு', Icons.storage, Colors.purple), // MB Size - N/A from RTDB
             ],
           ),
         ],
@@ -342,7 +358,15 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
   }
 
   Widget _buildCategoryFilter() {
-    final categories = ['அனைத்தும்', 'இலக்கணம்', 'இலக்கியம்', 'கவிதை', 'வரலாறு'];
+    // Dynamically get categories from your fetched documents
+    Set<String> categoriesSet = {};
+    for (var doc in _realtimeDocuments) {
+      if (doc['category'] is String && (doc['category'] as String).isNotEmpty) {
+        categoriesSet.add(doc['category'] as String);
+      }
+    }
+    // Convert to list, add 'அனைத்தும்', and sort for consistent order
+    final categories = ['அனைத்தும்', ...categoriesSet.toList()..sort()];
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +374,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'பிரிவுகள்',
+            'பிரிவுகள்', // Categories
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
@@ -414,7 +438,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'ஆவணங்கள்',
+                'ஆவணங்கள்', // Documents
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -422,7 +446,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                 ),
               ),
               Text(
-                '${_filteredDocuments.length} ஆவணங்கள்',
+                '${_filteredDocuments.length} ஆவணங்கள்', // X Documents
                 style: TextStyle(
                   fontSize: 14,
                   color: BlueTheme.darkBlue.withOpacity(0.7),
@@ -431,23 +455,65 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
             ],
           ),
         ),
-        ..._filteredDocuments.asMap().entries.map((entry) {
-          final index = entry.key;
-          final document = entry.value;
-          return FadeInUp(
-            delay: Duration(milliseconds: 100 * index),
-            duration: const Duration(milliseconds: 600),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: _buildDocumentCard(document),
-            ),
-          );
-        }).toList(),
+        _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: Text(
+                        'பிழை: $_errorMessage', // Error: $_errorMessage
+                        style: const TextStyle(fontSize: 16, color: Colors.red),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                : _filteredDocuments.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20.0),
+                          child: Text(
+                            'குறிப்புகள் எதுவும் இல்லை.', // No notes found
+                            style: TextStyle(fontSize: 16, color: BlueTheme.darkBlue.withOpacity(0.6)),
+                          ),
+                        ),
+                      )
+                    : Column(
+                        children: _filteredDocuments.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final document = entry.value;
+                          return FadeInUp(
+                            delay: Duration(milliseconds: 100 * index),
+                            duration: const Duration(milliseconds: 600),
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: _buildDocumentCard(document),
+                            ),
+                          );
+                        }).toList(),
+                      ),
       ],
     );
   }
 
   Widget _buildDocumentCard(Map<String, dynamic> document) {
+    // Safely access fields and provide default values
+    final String title = document['title'] as String? ?? 'தலைப்பு இல்லை';
+    final String author = document['author'] as String? ?? 'அறியப்படவில்லை';
+    final String thumbnailUrl = document['thumbnailUrl'] as String? ?? '';
+    final String documentFileName = document['documentFileName'] as String? ?? 'N/A';
+    final String category = document['category'] as String? ?? 'வகைப்படுத்தப்படவில்லை';
+
+    String formattedDate = 'N/A';
+    if (document['timestamp'] is int) {
+      try {
+        DateTime date = DateTime.fromMillisecondsSinceEpoch(document['timestamp'] as int);
+        formattedDate = DateFormat('yyyy-MM-dd').format(date);
+      } catch (e) {
+        print('Error parsing timestamp: $e');
+      }
+    }
+
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -486,7 +552,10 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                     borderRadius: BorderRadius.circular(12),
                     color: Colors.grey.shade200,
                     image: DecorationImage(
-                      image: AssetImage(document['thumbnail'] as String),
+                      // Use NetworkImage for thumbnailUrl, fallback to placeholder asset
+                      image: thumbnailUrl.isNotEmpty
+                          ? NetworkImage(thumbnailUrl) as ImageProvider
+                          : const AssetImage('assets/images/placeholder.png'),
                       fit: BoxFit.cover,
                     ),
                   ),
@@ -497,7 +566,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        document['title'] as String,
+                        title,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -508,7 +577,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'ஆசிரியர்: ${document['author']}',
+                        'ஆசிரியர்: $author', // Author
                         style: TextStyle(
                           fontSize: 12,
                           color: BlueTheme.darkBlue.withOpacity(0.7),
@@ -519,13 +588,13 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                         children: [
                           _buildInfoChip(
                             Icons.date_range,
-                            document['uploadDate'] as String,
+                            formattedDate,
                             Colors.blue,
                           ),
                           const SizedBox(width: 8),
                           _buildInfoChip(
-                            Icons.description,
-                            '${document['pages']} பக்கங்கள்',
+                            Icons.insert_drive_file, // Using a more generic file icon
+                            documentFileName,
                             Colors.green,
                           ),
                         ],
@@ -534,14 +603,8 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                       Row(
                         children: [
                           _buildInfoChip(
-                            Icons.storage,
-                            document['size'] as String,
-                            Colors.orange,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildInfoChip(
                             Icons.category,
-                            document['category'] as String,
+                            category,
                             Colors.purple,
                           ),
                         ],
@@ -563,35 +626,59 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
   }
 
   Widget _buildInfoChip(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: 12,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
+    return Flexible( // Use Flexible to prevent overflow for long text
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
               color: color,
-              fontWeight: FontWeight.w500,
+              size: 12,
             ),
-          ),
-        ],
+            const SizedBox(width: 4),
+            Expanded( // Use Expanded for the Text widget inside Flexible
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                ),
+                overflow: TextOverflow.ellipsis, // Handle overflow
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   void _showDocumentDetails(Map<String, dynamic> document) {
+    // Safely access fields for the details view
+    final String title = document['title'] as String? ?? 'தலைப்பு இல்லை';
+    final String author = document['author'] as String? ?? 'அறியப்படவில்லை';
+    final String category = document['category'] as String? ?? 'வகைப்படுத்தப்படவில்லை';
+    final String thumbnailUrl = document['thumbnailUrl'] as String? ?? '';
+    final String documentFileName = document['documentFileName'] as String? ?? 'N/A';
+    final String uploaderName = document['uploaderName'] as String? ?? 'அறியப்படவில்லை';
+    final String documentUrl = document['documentUrl'] as String? ?? ''; // This is for actual download
+
+    String formattedDate = 'N/A';
+    if (document['timestamp'] is int) {
+      try {
+        DateTime date = DateTime.fromMillisecondsSinceEpoch(document['timestamp'] as int);
+        formattedDate = DateFormat('yyyy-MM-dd HH:mm').format(date); // More detailed date
+      } catch (e) {
+        print('Error parsing timestamp: $e');
+      }
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -635,7 +722,9 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                             borderRadius: BorderRadius.circular(12),
                             color: Colors.grey.shade200,
                             image: DecorationImage(
-                              image: AssetImage(document['thumbnail'] as String),
+                              image: thumbnailUrl.isNotEmpty
+                                  ? NetworkImage(thumbnailUrl) as ImageProvider
+                                  : const AssetImage('assets/images/placeholder.png'),
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -646,7 +735,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                document['title'] as String,
+                                title,
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -655,7 +744,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'ஆசிரியர்: ${document['author']}',
+                                'ஆசிரியர்: $author', // Author
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: BlueTheme.darkBlue.withOpacity(0.7),
@@ -663,7 +752,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'பகுப்பு: ${document['category']}',
+                                'பகுப்பு: $category', // Category
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: BlueTheme.darkBlue.withOpacity(0.7),
@@ -694,21 +783,21 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
                             children: [
                               _buildDetailItem(
-                                Icons.description,
-                                '${document['pages']}',
-                                'பக்கங்கள்',
+                                Icons.person, // Uploader details
+                                uploaderName,
+                                'பதிவேற்றியவர்', // Uploader
+                                Colors.brown,
+                              ),
+                              _buildDetailItem(
+                                Icons.file_present,
+                                documentFileName,
+                                'கோப்பு பெயர்', // File Name
                                 Colors.blue,
                               ),
                               _buildDetailItem(
-                                Icons.storage,
-                                document['size'] as String,
-                                'அளவு',
-                                Colors.orange,
-                              ),
-                              _buildDetailItem(
                                 Icons.date_range,
-                                document['uploadDate'] as String,
-                                'பதிவேற்றம்',
+                                formattedDate,
+                                'பதிவேற்றம்', // Uploaded on
                                 Colors.green,
                               ),
                             ],
@@ -718,7 +807,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'ஆவண விவரம்',
+                      'ஆவண விவரம்', // Document Details
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -727,7 +816,8 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'இந்த ஆவணம் ${document['pages']} பக்கங்களை உள்ளடக்கியது. இது ${document['category']} பிரிவைச் சேர்ந்தது. இந்த ஆவணத்தை ${document['author']} எழுதியுள்ளார்.',
+                      'இது $category பிரிவைச் சேர்ந்த ஒரு இலக்கியக் குறிப்பு. இது $author எழுதியது. கோப்பு பெயர்: "$documentFileName". பதிவேற்றியவர்: $uploaderName.',
+                      // This is a literary note from the $category category. It was written by $author. File name: "$documentFileName". Uploaded by: $uploaderName.
                       style: TextStyle(
                         fontSize: 14,
                         color: BlueTheme.darkBlue.withOpacity(0.8),
@@ -741,12 +831,25 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                       child: ElevatedButton(
                         onPressed: () {
                           Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('ஆவணத்தைப் பதிவிறக்குகிறது...'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
+                          if (documentUrl.isNotEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('"${document['title']}" பதிவிறக்குகிறது...'), // Downloading...
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                            // TODO: Implement actual file download logic here
+                            // You would use a package like 'url_launcher' or 'flutter_downloader'
+                            // For example, with url_launcher:
+                            // launchUrl(Uri.parse(documentUrl));
+                          } else {
+                             ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('பதிவிறக்கக் கோப்பு கிடைக்கவில்லை.'), // Download file not available
+                                backgroundColor: Colors.orange,
+                              ),
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: BlueTheme.lightBlue,
@@ -764,7 +867,7 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
                             ),
                             SizedBox(width: 8),
                             Text(
-                              'பதிவிறக்கம்',
+                              'பதிவிறக்கம்', // Download
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -786,33 +889,39 @@ class _IllakkiyamPageState extends State<IllakkiyamPage> {
   }
 
   Widget _buildDetailItem(IconData icon, String value, String label, Color color) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(12),
+    return Expanded( // Use Expanded to ensure even spacing in a Row
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 24),
           ),
-          child: Icon(icon, color: color, size: 24),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: BlueTheme.darkBlue,
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14, // Adjusted font size to fit more text
+              fontWeight: FontWeight.bold,
+              color: BlueTheme.darkBlue,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: BlueTheme.darkBlue.withOpacity(0.7),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: BlueTheme.darkBlue.withOpacity(0.7),
+            ),
+            textAlign: TextAlign.center,
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
