@@ -6,6 +6,7 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
+import 'package:pdfrx/pdfrx.dart'; // Import the pdfrx package
 
 class BlueTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A);
@@ -512,7 +513,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.6,
+        height: MediaQuery.of(context).size.height * 0.75, // Increased height for more content
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -621,6 +622,41 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
                       ),
                     ),
                     const SizedBox(height: 24),
+                    // New "View PDF" button
+                    SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context); // Close the bottom sheet
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => PdfViewerPage(
+                                pdfUrl: resource['pdfUrl'],
+                                title: resource['examName'] ?? 'PDF பார்வையாளர்',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.visibility, color: Colors.white),
+                        label: const Text(
+                          'PDF ஐப் பார்க்கவும்',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: BlueTheme.primaryBlue, // A slightly darker blue
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16), // Spacing between buttons
                     SizedBox(
                       width: double.infinity,
                       height: 56,
@@ -633,6 +669,7 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
                               backgroundColor: Colors.green,
                             ),
                           );
+                          // TODO: Implement actual PDF download logic here
                         },
                         icon: const Icon(Icons.download, color: Colors.white),
                         label: const Text(
@@ -1257,6 +1294,80 @@ class _AddResourcePageState extends State<AddResourcePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Simplified PdfViewerPage widget without pagination
+class PdfViewerPage extends StatefulWidget {
+  final String pdfUrl;
+  final String title;
+
+  const PdfViewerPage({super.key, required this.pdfUrl, required this.title});
+
+  @override
+  State<PdfViewerPage> createState() => _PdfViewerPageState();
+}
+
+class _PdfViewerPageState extends State<PdfViewerPage> {
+  final PdfViewerController _pdfViewerController = PdfViewerController();
+  bool _isLoading = true;
+
+  @override
+  void dispose() {
+    // Remove the dispose call for PdfViewerController as it doesn't exist in this version
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
+        backgroundColor: BlueTheme.primaryBlue,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          // Zoom controls only
+          IconButton(
+            icon: const Icon(Icons.zoom_in),
+            onPressed: () {
+              _pdfViewerController.zoomUp();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.zoom_out),
+            onPressed: () {
+              _pdfViewerController.zoomDown();
+            },
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          PdfViewer.uri(
+            Uri.parse(widget.pdfUrl),
+            controller: _pdfViewerController,
+            params: const PdfViewerParams(
+              minScale: 1.0,
+              maxScale: 5.0,
+              enableTextSelection: true,
+            ),
+          ),
+          if (_isLoading)
+            Center(
+              child: CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(BlueTheme.lightBlue),
+              ),
+            ),
+        ],
       ),
     );
   }
