@@ -17,6 +17,12 @@ import 'tamil_doc_creator_page.dart';
 import 'profile_settings_page.dart';
 import '../auth/login_page.dart'; // Import your login page
 
+// New page imports for the four new modules
+import 'tamil_games.dart';
+import 'tamil_sidhdha_mulikai_page.dart';
+import 'developer_community_page.dart';
+import 'discussion_room_page.dart';
+
 class BlueTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A);
   static const Color lightBlue = Color(0xFF3B82F6);
@@ -272,7 +278,11 @@ class _KuralHomePageState extends State<KuralHomePage> {
       _HomeModule("AI கருவிகள்", Icons.auto_awesome, const AIToolsPage(), Colors.pink.shade100),
       _HomeModule("தமிழ் OCR ஸ்கேனர்", Icons.document_scanner, const OCRScannerPage(), Colors.indigo.shade100),
       _HomeModule("தமிழ் ஆவணம் உருவாக்கம்", Icons.picture_as_pdf, const TamilDocCreatorPage(), Colors.red.shade100),
-      _HomeModule("சுயவிவர அமைப்புகள்", Icons.settings, const ProfileSettingsPage(), Colors.cyan.shade100),
+      _HomeModule("தமிழ் விளையாட்டுகள்", Icons.sports_esports, const TamilGamesPage(), Colors.amber.shade100),
+      _HomeModule("சித்த மூலிகை", Icons.eco, const TamilSidhdhaMulikaiPage(), Colors.lightGreen.shade100),
+      _HomeModule("டெவலப்பர் சமூகம்", Icons.code, const DeveloperCommunityPage(), Colors.deepPurple.shade100),
+      _HomeModule("விவாத அறை", Icons.forum, const DiscussionRoomPage(), Colors.cyan.shade100),
+      _HomeModule("சுயவிவர அமைப்புகள்", Icons.settings, const ProfileSettingsPage(), Colors.grey.shade300),
     ];
 
     return Scaffold(

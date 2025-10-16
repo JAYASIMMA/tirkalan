@@ -67,6 +67,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Calculate screen dimensions for responsive sizing
+    final screenHeight = MediaQuery.of(context).size.height;
+    final screenWidth = MediaQuery.of(context).size.width;
+    
+    // Base font size multiplier (adjust this value to scale all text)
+    final baseFontSize = (screenWidth + screenHeight) / 100;
+
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -85,7 +92,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             children: [
               // Top Header
               Padding(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(screenWidth * 0.05),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -93,8 +100,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     FadeInLeft(
                       duration: const Duration(milliseconds: 800),
                       child: Container(
-                        width: 50,
-                        height: 50,
+                        width: screenWidth * 0.12,
+                        height: screenWidth * 0.12,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: _onboardingPages[_currentPage].gradient,
@@ -108,10 +115,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             ),
                           ],
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.translate,
                           color: Colors.white,
-                          size: 28,
+                          size: baseFontSize * 1.4,
                         ),
                       ),
                     ),
@@ -120,12 +127,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       duration: const Duration(milliseconds: 800),
                       child: TextButton(
                         onPressed: () => _navigateToLogin(),
-                        child: const Text(
+                        child: Text(
                           'தவிர்',
                           style: TextStyle(
                             fontFamily: 'HindMadurai',
                             color: BlueTheme.primaryBlue,
-                            fontSize: 16,
+                            fontSize: baseFontSize * 0.8,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -147,7 +154,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   },
                   itemCount: _onboardingPages.length,
                   itemBuilder: (context, index) {
-                    return _buildOnboardingPage(_onboardingPages[index]);
+                    return _buildOnboardingPage(_onboardingPages[index], baseFontSize);
                   },
                 ),
               ),
@@ -156,7 +163,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               FadeInUp(
                 duration: const Duration(milliseconds: 600),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: EdgeInsets.symmetric(vertical: screenHeight * 0.02),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(
@@ -169,7 +176,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
               // Bottom Buttons
               Padding(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(screenWidth * 0.05),
                 child: Column(
                   children: [
                     // Main Action Button
@@ -178,7 +185,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       duration: const Duration(milliseconds: 600),
                       child: SizedBox(
                         width: double.infinity,
-                        height: 56,
+                        height: screenHeight * 0.07,
                         child: ElevatedButton(
                           onPressed: _currentPage == _onboardingPages.length - 1
                               ? () => _navigateToLogin()
@@ -199,18 +206,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 _currentPage == _onboardingPages.length - 1
                                     ? 'தொடங்குங்கள்'
                                     : 'அடுத்தது',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'HindMadurai',
-                                  fontSize: 18,
+                                  fontSize: baseFontSize * 0.9,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              SizedBox(width: baseFontSize * 0.4),
                               Icon(
                                 _currentPage == _onboardingPages.length - 1
                                     ? Icons.rocket_launch
                                     : Icons.arrow_forward,
-                                size: 20,
+                                size: baseFontSize,
                               ),
                             ],
                           ),
@@ -218,7 +225,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 12),
+                    SizedBox(height: screenHeight * 0.015),
 
                     // Secondary Action
                     if (_currentPage == _onboardingPages.length - 1)
@@ -228,14 +235,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         child: TextButton(
                           onPressed: () => _navigateToSignUp(),
                           child: RichText(
-                            text: const TextSpan(
+                            text: TextSpan(
                               style: TextStyle(
                                 fontFamily: 'NotoSansTamil',
-                                fontSize: 14,
+                                fontSize: baseFontSize * 0.7,
                                 color: BlueTheme.primaryBlue,
                               ),
                               children: [
-                                TextSpan(text: 'புதிய பயனரா? '),
+                                const TextSpan(text: 'புதிய பயனரா? '),
                                 TextSpan(
                                   text: 'பதிவு செய்யுங்கள்',
                                   style: TextStyle(
@@ -250,12 +257,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
 
                     // Created by section
-                    const SizedBox(height: 20),
+                    SizedBox(height: screenHeight * 0.025),
                     FadeInUp(
                       delay: const Duration(milliseconds: 600),
                       duration: const Duration(milliseconds: 600),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
+                        padding: EdgeInsets.symmetric(
+                          vertical: screenHeight * 0.015, 
+                          horizontal: screenWidth * 0.05
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.8),
                           borderRadius: BorderRadius.circular(20),
@@ -269,19 +279,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           children: [
                             Icon(
                               Icons.person,
-                              size: 16,
+                              size: baseFontSize * 0.8,
                               color: BlueTheme.primaryBlue,
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: baseFontSize * 0.4),
                             RichText(
-                              text: const TextSpan(
+                              text: TextSpan(
                                 style: TextStyle(
                                   fontFamily: 'NotoSansTamil',
-                                  fontSize: 12,
+                                  fontSize: baseFontSize * 0.6,
                                   color: BlueTheme.primaryBlue,
                                 ),
                                 children: [
-                                  TextSpan(
+                                  const TextSpan(
                                     text: 'உருவாக்கியவர்: ',
                                     style: TextStyle(fontWeight: FontWeight.normal),
                                   ),
@@ -309,17 +319,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
-  Widget _buildOnboardingPage(OnboardingData data) {
+  Widget _buildOnboardingPage(OnboardingData data, double baseFontSize) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 30),
+      padding: EdgeInsets.symmetric(horizontal: MediaQuery.of(context).size.width * 0.07),
       child: Column(
         children: [
           // Icon
           FadeInDown(
             duration: const Duration(milliseconds: 800),
             child: Container(
-              width: 120,
-              height: 120,
+              width: MediaQuery.of(context).size.width * 0.3,
+              height: MediaQuery.of(context).size.width * 0.3,
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: data.gradient),
                 shape: BoxShape.circle,
@@ -333,84 +343,96 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
               child: Icon(
                 data.icon,
-                size: 60,
+                size: baseFontSize * 3,
                 color: Colors.white,
               ),
             ),
           ),
 
-          const SizedBox(height: 40),
+          SizedBox(height: baseFontSize * 2),
 
           // Tamil Title
           FadeInUp(
             delay: const Duration(milliseconds: 200),
             duration: const Duration(milliseconds: 800),
-            child: Text(
-              data.title,
-              style: const TextStyle(
-                fontFamily: 'HindMadurai',
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: BlueTheme.primaryBlue,
-                height: 1.2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                data.title,
+                style: TextStyle(
+                  fontFamily: 'HindMadurai',
+                  fontSize: baseFontSize * 1.4,
+                  fontWeight: FontWeight.bold,
+                  color: BlueTheme.primaryBlue,
+                  height: 1.2,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
           ),
 
-          const SizedBox(height: 8),
+          SizedBox(height: baseFontSize * 0.4),
 
           // English Subtitle
           FadeInUp(
             delay: const Duration(milliseconds: 400),
             duration: const Duration(milliseconds: 800),
-            child: Text(
-              data.subtitle,
-              style: TextStyle(
-                fontFamily: 'serif',
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: data.gradient[0],
-                letterSpacing: 0.5,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                data.subtitle,
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: baseFontSize * 0.8,
+                  fontWeight: FontWeight.w600,
+                  color: data.gradient[0],
+                  letterSpacing: 0.5,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
           ),
 
-          const SizedBox(height: 30),
+          SizedBox(height: baseFontSize * 1.5),
 
           // Tamil Description
           FadeInUp(
             delay: const Duration(milliseconds: 600),
             duration: const Duration(milliseconds: 800),
-            child: Text(
-              data.description,
-              style: const TextStyle(
-                fontFamily: 'NotoSansTamil',
-                fontSize: 16,
-                color: BlueTheme.darkBlue,
-                height: 1.6,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                data.description,
+                style: TextStyle(
+                  fontFamily: 'NotoSansTamil',
+                  fontSize: baseFontSize * 0.8,
+                  color: BlueTheme.darkBlue,
+                  height: 1.6,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
           ),
 
-          const SizedBox(height: 16),
+          SizedBox(height: baseFontSize * 0.8),
 
           // English Description
           FadeInUp(
             delay: const Duration(milliseconds: 800),
             duration: const Duration(milliseconds: 800),
-            child: Text(
-              data.englishDesc,
-              style: const TextStyle(
-                fontFamily: 'serif',
-                fontSize: 14,
-                color: BlueTheme.primaryBlue,
-                height: 1.5,
-                fontStyle: FontStyle.italic,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                data.englishDesc,
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontSize: baseFontSize * 0.7,
+                  color: BlueTheme.primaryBlue,
+                  height: 1.5,
+                  fontStyle: FontStyle.italic,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
           ),
         ],
