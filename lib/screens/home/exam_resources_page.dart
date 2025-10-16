@@ -1359,13 +1359,7 @@ class _PdfViewerPageState extends State<PdfViewerPage> {
               minScale: 1.0,
               maxScale: 5.0,
               enableTextSelection: true,
-            ),
-          ),
-          if (_isLoading)
-            Center(
-              child: CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(BlueTheme.lightBlue),
-              ),
+            )
             ),
         ],
       ),
