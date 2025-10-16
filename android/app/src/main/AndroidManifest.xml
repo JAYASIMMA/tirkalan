@@ -1,22 +1,37 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.example.tirkalan"> <!-- Make sure your package name is correctly specified here -->
 
     <!-- Camera Permission -->
     <uses-permission android:name="android.permission.CAMERA" />
     
-    <!-- Storage Permissions for ALL Android versions -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-                     tools:ignore="ScopedStorage" />
+    <!-- Storage Permissions for Android 12 (API 31) and below -->
+    <!-- For general file downloads to shared storage on older Android versions -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     
-    <!-- Media Permissions for Android 13+ (API 33+) -->
+    <!-- Specific Media Permissions for Android 13+ (API 33+) -->
+    <!-- These replace the broad WRITE_EXTERNAL_STORAGE for media access -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+
+    <!-- For managing all files on Android 11 (API 30) and above. -->
+    <!-- Use with caution. Only for apps requiring broad file access (e.g., file managers). -->
+    <!-- This permission requires special access review by Google Play. -->
+    <!-- Only include if absolutely necessary, otherwise rely on scoped storage. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     
-    <!-- Internet permission (if needed for ML Kit model downloads) -->
+    <!-- Internet permission (essential for Firebase, including FCM and ML Kit) -->
     <uses-permission android:name="android.permission.INTERNET" />
     
+    <!-- FCM (Firebase Cloud Messaging) Permissions -->
+    <!-- Required for Android 13+ to post notifications -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Allows FCM to re-register after device reboots -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Allows FCM to wake the device to deliver high-priority messages -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+
     <!-- Camera Features -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -24,7 +39,8 @@
     <application
         android:label="tirkalan"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:requestLegacyExternalStorage="true"> <!-- If targeting API 29-32 and need broad access -->
         
         <activity
             android:name=".MainActivity"
@@ -44,6 +60,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+
+            <!-- Intent filter for receiving FCM messages when the app is in the background/terminated -->
+            <!-- This allows opening the app from a notification click -->
+            <intent-filter>
+                <action android:name="FLUTTER_NOTIFICATION_CLICK" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
         </activity>
         
         <!-- Flutter Embedding Version -->
@@ -51,15 +75,33 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- ML Kit Vision Dependencies -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="ocr" />
-        
-        <!-- Optional: Prevent ML Kit from downloading models on metered connections -->
+        <!-- Firebase Cloud Messaging Service -->
+        <!-- This service handles incoming FCM messages -->
+        <service
+            android:name="com.google.firebase.messaging.FirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- ML Kit Vision Dependencies (based on firebase-ml-vision:24.0.3) -->
+        <!-- This ensures the OCR model is downloaded automatically -->
         <meta-data
             android:name="com.google.firebase.ml.vision.DEPENDENCIES"
             android:value="ocr" />
+        
+        <!-- You had both com.google.mlkit.vision.DEPENDENCIES and com.google.firebase.ml.vision.DEPENDENCIES. -->
+        <!-- If you are using the older Firebase ML Kit (as per your build.gradle dependency firebase-ml-vision:24.0.3), -->
+        <!-- then com.google.firebase.ml.vision.DEPENDENCIES is the correct one. -->
+        <!-- If you later migrate to the newer standalone ML Kit SDK, you would use com.google.mlkit.vision.DEPENDENCIES. -->
+        <!-- Keeping both is harmless but potentially redundant if only one SDK is used. -->
+        <!-- For clarity and based on your provided facts, I'm keeping the firebase.ml.vision one. -->
+        <!-- Remove the one below if you are strictly using the older Firebase ML Kit. -->
+        <!-- <meta-data -->
+        <!--     android:name="com.google.mlkit.vision.DEPENDENCIES" -->
+        <!--     android:value="ocr" /> -->
+
 
     </application>
     

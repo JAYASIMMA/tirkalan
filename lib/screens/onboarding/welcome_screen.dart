@@ -71,8 +71,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final screenHeight = MediaQuery.of(context).size.height;
     final screenWidth = MediaQuery.of(context).size.width;
     
-    // Base font size multiplier (adjust this value to scale all text)
-    final baseFontSize = (screenWidth + screenHeight) / 100;
+    // Base font size multiplier (increased for larger text)
+    final baseFontSize = (screenWidth + screenHeight) / 70; // Changed from /100 to /70
 
     return Scaffold(
       body: Container(
@@ -132,7 +132,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           style: TextStyle(
                             fontFamily: 'HindMadurai',
                             color: BlueTheme.primaryBlue,
-                            fontSize: baseFontSize * 0.8,
+                            fontSize: baseFontSize * 0.9, // Increased from 0.8
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -208,7 +208,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                     : 'அடுத்தது',
                                 style: TextStyle(
                                   fontFamily: 'HindMadurai',
-                                  fontSize: baseFontSize * 0.9,
+                                  fontSize: baseFontSize * 1.0, // Increased from 0.9
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -238,7 +238,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             text: TextSpan(
                               style: TextStyle(
                                 fontFamily: 'NotoSansTamil',
-                                fontSize: baseFontSize * 0.7,
+                                fontSize: baseFontSize * 0.8, // Increased from 0.7
                                 color: BlueTheme.primaryBlue,
                               ),
                               children: [
@@ -279,7 +279,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           children: [
                             Icon(
                               Icons.person,
-                              size: baseFontSize * 0.8,
+                              size: baseFontSize * 0.9, // Increased from 0.8
                               color: BlueTheme.primaryBlue,
                             ),
                             SizedBox(width: baseFontSize * 0.4),
@@ -287,7 +287,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               text: TextSpan(
                                 style: TextStyle(
                                   fontFamily: 'NotoSansTamil',
-                                  fontSize: baseFontSize * 0.6,
+                                  fontSize: baseFontSize * 0.7, // Increased from 0.6
                                   color: BlueTheme.primaryBlue,
                                 ),
                                 children: [
@@ -361,7 +361,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 data.title,
                 style: TextStyle(
                   fontFamily: 'HindMadurai',
-                  fontSize: baseFontSize * 1.4,
+                  fontSize: baseFontSize * 1.6, // Increased from 1.4
                   fontWeight: FontWeight.bold,
                   color: BlueTheme.primaryBlue,
                   height: 1.2,
@@ -383,7 +383,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 data.subtitle,
                 style: TextStyle(
                   fontFamily: 'serif',
-                  fontSize: baseFontSize * 0.8,
+                  fontSize: baseFontSize * 0.9, // Increased from 0.8
                   fontWeight: FontWeight.w600,
                   color: data.gradient[0],
                   letterSpacing: 0.5,
@@ -395,43 +395,51 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
           SizedBox(height: baseFontSize * 1.5),
 
-          // Tamil Description
+          // Tamil Description - SIGNIFICANTLY INCREASED
           FadeInUp(
             delay: const Duration(milliseconds: 600),
             duration: const Duration(milliseconds: 800),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.9,
+              ),
               child: Text(
                 data.description,
                 style: TextStyle(
                   fontFamily: 'NotoSansTamil',
-                  fontSize: baseFontSize * 0.8,
+                  fontSize: baseFontSize * 1.1, // Increased from 0.9
                   color: BlueTheme.darkBlue,
                   height: 1.6,
                 ),
                 textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),
 
           SizedBox(height: baseFontSize * 0.8),
 
-          // English Description
+          // English Description - SIGNIFICANTLY INCREASED
           FadeInUp(
             delay: const Duration(milliseconds: 800),
             duration: const Duration(milliseconds: 800),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.9,
+              ),
               child: Text(
                 data.englishDesc,
                 style: TextStyle(
                   fontFamily: 'serif',
-                  fontSize: baseFontSize * 0.7,
+                  fontSize: baseFontSize * 1.0, // Increased from 0.8
                   color: BlueTheme.primaryBlue,
                   height: 1.5,
                   fontStyle: FontStyle.italic,
                 ),
                 textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),

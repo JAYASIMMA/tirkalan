@@ -43,6 +43,8 @@ dependencies:
   flutter_screenutil: ^5.9.3
   flutter_resizable_container: ^4.2.0
   pdfrx: ^1.3.5
+  firebase_messaging: ^16.0.3
+  firebase_app_check: ^0.4.1+1
 
 dev_dependencies:
   flutter_test:

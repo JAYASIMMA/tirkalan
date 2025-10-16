@@ -7,6 +7,9 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
 import 'package:pdfrx/pdfrx.dart'; // Import the pdfrx package
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class BlueTheme {
   static const Color primaryBlue = Color(0xFF1E3A8A);
@@ -17,6 +20,141 @@ class BlueTheme {
   static const Color darkBlue = Color(0xFF1E40AF);
   static const Color gradientStart = Color(0xFF3B82F6);
   static const Color gradientEnd = Color(0xFF1D4ED8);
+}
+
+// Notification Service for handling push notifications
+class NotificationService {
+  static final NotificationService _instance = NotificationService._internal();
+  factory NotificationService() => _instance;
+  NotificationService._internal();
+
+  final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  final String _serverKey = 'YOUR_FIREBASE_SERVER_KEY'; // Replace with your FCM server key
+
+  // Initialize notifications
+  Future<void> initialize() async {
+    // Request permission for iOS
+    NotificationSettings settings = await _firebaseMessaging.requestPermission(
+      alert: true,
+      announcement: false,
+      badge: true,
+      carPlay: false,
+      criticalAlert: false,
+      provisional: false,
+      sound: true,
+    );
+
+    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+      print('User granted permission');
+    } else if (settings.authorizationStatus == AuthorizationStatus.provisional) {
+      print('User granted provisional permission');
+    } else {
+      print('User declined or has not accepted permission');
+    }
+
+    // Get the token
+    String? token = await _firebaseMessaging.getToken();
+    print('FCM Token: $token');
+
+    // Save the token to database
+    await _saveTokenToDatabase(token);
+  }
+
+  // Save token to database
+  Future<void> _saveTokenToDatabase(String? token) async {
+    if (token == null) return;
+
+    final FirebaseAuth _auth = FirebaseAuth.instance;
+    final User? currentUser = _auth.currentUser;
+    
+    if (currentUser != null) {
+      DatabaseReference tokensRef = FirebaseDatabase.instance.ref('user_tokens/${currentUser.uid}');
+      await tokensRef.set({
+        'token': token,
+        'createdAt': ServerValue.timestamp,
+      });
+    }
+  }
+
+  // Send notification to all users when new resource is added
+  Future<void> sendNotificationToAllUsers({
+    required String title,
+    required String body,
+    Map<String, String>? data,
+  }) async {
+    try {
+      // Get all user tokens from database
+      DatabaseReference tokensRef = FirebaseDatabase.instance.ref('user_tokens');
+      DataSnapshot snapshot = await tokensRef.get();
+      
+      if (snapshot.exists) {
+        Map<dynamic, dynamic> tokens = snapshot.value as Map;
+        List<String> tokenList = [];
+        
+        tokens.forEach((key, value) {
+          if (value['token'] != null) {
+            tokenList.add(value['token']);
+          }
+        });
+
+        if (tokenList.isNotEmpty) {
+          // Send notification to all tokens
+          await _sendNotificationToTokens(
+            tokens: tokenList,
+            title: title,
+            body: body,
+            data: data,
+          );
+        }
+      }
+    } catch (e) {
+      print('Error sending notification: $e');
+    }
+  }
+
+  // Send notification to specific tokens
+  Future<void> _sendNotificationToTokens({
+    required List<String> tokens,
+    required String title,
+    required String body,
+    Map<String, String>? data,
+  }) async {
+    final Uri url = Uri.parse('https://fcm.googleapis.com/fcm/send');
+    
+    final Map<String, dynamic> notification = {
+      'title': title,
+      'body': body,
+      'sound': 'default',
+    };
+
+    final Map<String, dynamic> payload = {
+      'notification': notification,
+      'priority': 'high',
+      'data': data ?? {},
+      'registration_ids': tokens,
+    };
+
+    final headers = {
+      'Content-Type': 'application/json',
+      'Authorization': 'key=$_serverKey',
+    };
+
+    try {
+      final http.Response response = await http.post(
+        url,
+        headers: headers,
+        body: json.encode(payload),
+      );
+
+      if (response.statusCode == 200) {
+        print('Notification sent successfully');
+      } else {
+        print('Failed to send notification: ${response.body}');
+      }
+    } catch (e) {
+      print('Error sending notification: $e');
+    }
+  }
 }
 
 // Main Exam Resources Page - Shows all uploaded resources
@@ -32,11 +170,39 @@ class _ExamResourcesPageState extends State<ExamResourcesPage> {
   List<Map<String, dynamic>> _resources = [];
   bool _isLoading = true;
   String _selectedCategory = 'அனைத்தும்';
+  final NotificationService _notificationService = NotificationService();
 
   @override
   void initState() {
     super.initState();
+    _initializeNotifications();
     _loadResources();
+  }
+
+  void _initializeNotifications() async {
+    await _notificationService.initialize();
+    
+    // Handle foreground messages
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      print('Got a message whilst in the foreground!');
+      print('Message data: ${message.data}');
+      
+      if (message.notification != null) {
+        print('Message also contained a notification: ${message.notification}');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${message.notification?.title}: ${message.notification?.body}'),
+            backgroundColor: Colors.blue,
+          ),
+        );
+      }
+    });
+
+    // Handle background messages
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      print('A new onMessageOpenedApp event was published!');
+      // Navigate to the relevant screen based on the message data
+    });
   }
 
   void _loadResources() async {
@@ -764,6 +930,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final DatabaseReference _database = FirebaseDatabase.instance.ref();
   final FirebaseStorage _storage = FirebaseStorage.instance;
+  final NotificationService _notificationService = NotificationService();
 
   @override
   void dispose() {
@@ -822,7 +989,7 @@ class _AddResourcePageState extends State<AddResourcePage> {
     setState(() => _isUploading = true);
 
     try {
-      String fileName = 'exam_resources/${currentUser.uid}/${DateTime.now().millisecondsSinceEpoch}_$_selectedFileName';
+      String fileName = 'exam_resources/${currentUser.uid}/${DateTime.now().millisecondsSinceEpoch}_${_selectedFileName ?? 'document.pdf'}';
       Reference storageRef = _storage.ref().child(fileName);
       
       UploadTask uploadTask = storageRef.putFile(_selectedFile!);
@@ -830,17 +997,31 @@ class _AddResourcePageState extends State<AddResourcePage> {
       String downloadUrl = await snapshot.ref.getDownloadURL();
 
       DatabaseReference newResourceRef = _database.child('exam_resources').push();
+      String resourceId = newResourceRef.key ?? '';
+      
       await newResourceRef.set({
+        'id': resourceId,
         'examName': _examNameController.text.trim(),
         'description': _descriptionController.text.trim(),
         'category': _selectedCategory,
         'pdfUrl': downloadUrl,
-        'fileName': _selectedFileName,
+        'fileName': _selectedFileName ?? 'document.pdf',
         'uploaderId': currentUser.uid,
         'uploaderName': currentUser.displayName ?? 'அறியப்படாதவர்',
-        'uploaderEmail': currentUser.email,
+        'uploaderEmail': currentUser.email ?? 'மின்னஞ்சல் இல்லை',
         'timestamp': ServerValue.timestamp,
       });
+
+      // Send notification to all users about the new resource
+      await _notificationService.sendNotificationToAllUsers(
+        title: 'புதிய தேர்வு வளம்!',
+        body: '${_examNameController.text.trim()} - $_selectedCategory',
+        data: {
+          'resourceId': resourceId,
+          'category': _selectedCategory,
+          'title': _examNameController.text.trim(),
+        },
+      );
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
